@@ -8,7 +8,11 @@ const nextConfig: NextConfig = {
   // exceljs нь node-only сан — bundle хийхгүй
   serverExternalPackages: ['exceljs', 'pg'],
   // Supabase CA-г serverless функцэд багтаана (src/lib/postgres.ts уншина)
-  outputFileTracingIncludes: { '/**': ['./database/certs/supabase-ca.crt'] },
+  outputFileTracingIncludes: {
+    '/**': ['./database/certs/supabase-ca.crt'],
+    // FB постерийн фонт (src/app/api/fb-posts/image уншина)
+    '/api/fb-posts/image': ['./assets/fonts/*.ttf'],
+  },
   poweredByHeader: false,
 };
 

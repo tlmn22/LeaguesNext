@@ -45,7 +45,11 @@ async function buildMenu(u: User): Promise<[string, Item[]][]> {
           { href: '/admin/matches', icon: 'sports_basketball', label: 'Тоглолтууд', count: ma },
         ],
       ],
-      ['Контент', [{ href: '/admin/news', icon: 'newspaper', label: 'Мэдээ', count: nw }]],
+      ['Контент', [
+        { href: '/admin/news', icon: 'newspaper', label: 'Мэдээ', count: nw },
+        { href: '/admin/fb-posts', icon: 'campaign', label: 'FB пост' },
+        { href: '/admin/world-news', icon: 'public', label: 'Дэлхийн мэдээ' },
+      ]],
       ['Систем', [{ href: '/admin/users', icon: 'manage_accounts', label: 'Хэрэглэгчид' }]],
     ];
   }
@@ -64,6 +68,7 @@ async function buildMenu(u: User): Promise<[string, Item[]][]> {
         { href: '/admin/players', icon: 'directions_run', label: 'Тоглогчид' },
         { href: '/admin/matches', icon: 'sports_basketball', label: 'Тоглолтууд', count: ma },
         { href: '/admin/news', icon: 'newspaper', label: 'Мэдээ' },
+        { href: '/admin/fb-posts', icon: 'campaign', label: 'FB пост' },
       ],
     ],
   ];
