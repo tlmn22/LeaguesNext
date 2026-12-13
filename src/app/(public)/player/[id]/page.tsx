@@ -166,6 +166,9 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
               <ShareCard
                 ac={ac}
                 playerName={fullName}
+                lastName={player.last_name}
+                firstName={player.first_name}
+                teamLogo={cur.tlogo ? fileUrl(cur.tlogo) : null}
                 fileBase={`${player.last_name}_${player.first_name}`}
                 photo={player.photo_path ? fileUrl(player.photo_path) : null}
                 initial={initials(player.last_name, 1)}
