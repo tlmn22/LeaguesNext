@@ -15,6 +15,14 @@ const nextConfig: NextConfig = {
     '/api/fb-posts/render': ['./assets/fonts/*.ttf'],
   },
   poweredByHeader: false,
+  // Нийтийн хуудсуудыг Vercel CDN 60 секунд кэшилнэ (хэрэглэгчээс хамааралгүй — cookie уншдаггүй).
+  // Next динамик хуудасны Cache-Control-ыг дардаг тул Vercel-ийн өөрийн толгойг ашиглана;
+  // хөтөч кэшлэхгүй. Query (?s=...) кэшийн түлхүүрт ордог. Admin-д оруулсан өөрчлөлт ≤60 сек-д харагдана.
+  async headers() {
+    const cdn = [{ key: 'Vercel-CDN-Cache-Control', value: 's-maxage=60, stale-while-revalidate=30' }];
+    return ['/', '/about', '/contact', '/leagues', '/news', '/news/:path*', '/schedule', '/match/:path*', '/player/:path*', '/league/:slug', '/league/:slug/:path*']
+      .map((source) => ({ source, headers: cdn }));
+  },
 };
 
 export default nextConfig;
