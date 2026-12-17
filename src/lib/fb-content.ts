@@ -1,6 +1,8 @@
 // Facebook постын "контентийн бриф" — DB-ээс зөвхөн уншина. Admin хуудас (src/app/admin/fb-posts) болон
 // scripts/fb-content-data.ts хоёулаа ашиглана. SQL нь `?` placeholder (src/lib/sql-params.ts).
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { seasonInsights } from './season-insights';
+
 export type Row = Record<string, any>;
 
 const name = (r: Row) => `${r.last_name?.[0] ? r.last_name[0] + '.' : ''}${r.first_name}`.trim();
@@ -8,7 +10,7 @@ const name = (r: Row) => `${r.last_name?.[0] ? r.last_name[0] + '.' : ''}${r.fir
 /** SITE_URL нь localhost бол постод тавих линк ажиллахгүй — production домэйн ашиглана */
 export function publicSite(url = process.env.SITE_URL): string {
   const u = (url ?? '').replace(/\/$/, '');
-  return !u || /localhost|127\.0\.0\.1/.test(u) ? 'https://leagues.mn' : u;
+  return !u || /localhost|127\.0\.0\.1/.test(u) ? 'https://www.lig.mn' : u;
 }
 
 export type Query = (sql: string, params?: unknown[]) => Promise<Row[]>;
@@ -64,7 +66,7 @@ export async function collect(q: Query, opts: { days?: number; ahead?: number; s
 
     // Тоглогчийн тоглолт бүрийн статистик
     const lines = await q(
-      `SELECT mps.match_id, mps.player_id, p.first_name, p.last_name, t.name AS team,
+      `SELECT mps.match_id, mps.player_id, p.first_name, p.last_name, NULLIF(p.photo_path,'') AS photo, t.name AS team,
               mps.points, mps.reb_total, mps.assists, mps.steals, mps.blocks, mps.turnovers,
               mps.three_made, mps.three_attempts, mps.fg_made, mps.fg_attempts, mps.ft_made, mps.ft_attempts,
               mps.minutes, mps.plus_minus, COALESCE(m.stage,'regular') AS stage
@@ -78,7 +80,7 @@ export async function collect(q: Query, opts: { days?: number; ahead?: number; s
     const statLine = (l: Row) => {
       const dd = [l.points, l.reb_total, l.assists, l.steals, l.blocks].filter((v) => v >= 10).length;
       return {
-        player_id: l.player_id, player: `${l.last_name} ${l.first_name}`.trim(), short: name(l), team: l.team,
+        player_id: l.player_id, player: `${l.last_name} ${l.first_name}`.trim(), short: name(l), photo: l.photo, team: l.team,
         pts: l.points, reb: l.reb_total, ast: l.assists, stl: l.steals, blk: l.blocks,
         tpm: l.three_made, fg: `${l.fg_made}/${l.fg_attempts}`, three: `${l.three_made}/${l.three_attempts}`, ft: `${l.ft_made}/${l.ft_attempts}`,
         min: l.minutes, ...(dd >= 3 ? { triple_double: true } : dd === 2 ? { double_double: true } : {}),
@@ -148,7 +150,7 @@ export async function collect(q: Query, opts: { days?: number; ahead?: number; s
     const regLines = lines.filter((l) => l.stage !== 'playoff');
     const byPlayer = new Map<number, Row>();
     for (const l of regLines) {
-      const p = byPlayer.get(l.player_id) ?? { player_id: l.player_id, player: `${l.last_name} ${l.first_name}`.trim(), short: name(l), team: l.team, gp: 0, pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, tpm: 0, tpa: 0, fgm: 0, fga: 0 };
+      const p = byPlayer.get(l.player_id) ?? { player_id: l.player_id, player: `${l.last_name} ${l.first_name}`.trim(), short: name(l), photo: l.photo, team: l.team, gp: 0, pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, tpm: 0, tpa: 0, fgm: 0, fga: 0 };
       p.gp++; p.pts += l.points; p.reb += l.reb_total; p.ast += l.assists; p.stl += l.steals; p.blk += l.blocks;
       p.tpm += l.three_made; p.tpa += l.three_attempts; p.fgm += l.fg_made; p.fga += l.fg_attempts; p.team = l.team;
       byPlayer.set(l.player_id, p);
@@ -157,12 +159,12 @@ export async function collect(q: Query, opts: { days?: number; ahead?: number; s
     const qualified = [...byPlayer.values()].filter((p) => p.gp >= Math.max(1, Math.ceil(maxGp / 3)));
     const top = (key: string, n = 5) =>
       [...qualified].sort((a, b) => b[key] / b.gp - a[key] / a.gp).slice(0, n)
-        .map((p) => ({ player_id: p.player_id, player: p.player, short: p.short, team: p.team, gp: p.gp, avg: +(p[key] / p.gp).toFixed(1), total: p[key] }));
+        .map((p) => ({ player_id: p.player_id, player: p.player, short: p.short, photo: p.photo, team: p.team, gp: p.gp, avg: +(p[key] / p.gp).toFixed(1), total: p[key] }));
     const leaders = {
       min_games_to_qualify: Math.max(1, Math.ceil(maxGp / 3)),
       points: top('pts'), rebounds: top('reb'), assists: top('ast'), steals: top('stl'), blocks: top('blk'),
       threes_made_total: [...byPlayer.values()].sort((a, b) => b.tpm - a.tpm).slice(0, 5)
-        .map((p) => ({ player_id: p.player_id, player: p.player, short: p.short, team: p.team, made: p.tpm, attempts: p.tpa, pct: p.tpa ? +((100 * p.tpm) / p.tpa).toFixed(1) : null })),
+        .map((p) => ({ player_id: p.player_id, player: p.player, short: p.short, photo: p.photo, team: p.team, made: p.tpm, attempts: p.tpa, pct: p.tpa ? +((100 * p.tpm) / p.tpa).toFixed(1) : null })),
     };
 
     // Улирлын нэг тоглолтын дээд амжилт (энэ цонхонд гарсан эсэхийг тэмдэглэнэ)
@@ -170,7 +172,7 @@ export async function collect(q: Query, opts: { days?: number; ahead?: number; s
     const high = (key: string) =>
       [...lines].sort((a, b) => b[key] - a[key]).slice(0, 5).map((l) => {
         const m = matches.find((x) => x.id === l.match_id)!;
-        return { value: l[key], player_id: l.player_id, player: `${l.last_name} ${l.first_name}`.trim(), short: name(l), team: l.team, match_id: m.id, url: `${SITE}/match/${m.id}`, match: `${m.home} ${m.home_score}:${m.away_score} ${m.away}`, date: m.dt.slice(0, 10), in_window: recentIds.has(l.match_id) };
+        return { value: l[key], player_id: l.player_id, player: `${l.last_name} ${l.first_name}`.trim(), short: name(l), photo: l.photo, team: l.team, match_id: m.id, url: `${SITE}/match/${m.id}`, match: `${m.home} ${m.home_score}:${m.away_score} ${m.away}`, date: m.dt.slice(0, 10), in_window: recentIds.has(l.match_id) };
       });
     const season_highs = { points: high('points'), rebounds: high('reb_total'), assists: high('assists'), threes: high('three_made'), steals: high('steals'), blocks: high('blocks') };
 
@@ -192,7 +194,11 @@ export async function collect(q: Query, opts: { days?: number; ahead?: number; s
       [sid],
     ).catch(() => [] as Row[]);
 
+    // Улирлын дата (баримт, дээд амжилт, багийн шилдэг) — алдаа гарвал бусад постыг саатуулахгүй
+    const insights = await seasonInsights(q, sid).catch(() => null);
+
     out.seasons.push({
+      insights,
       season_id: sid, league_id: s.league_id,
       team_ids: Object.fromEntries(matches.flatMap((m) => [[m.home, m.home_tid], [m.away, m.away_tid]])),
       team_logos: Object.fromEntries(matches.flatMap((m) => [[m.home, m.home_logo], [m.away, m.away_logo]])), league: s.league, season: s.name, status: s.status, url: lgUrl,

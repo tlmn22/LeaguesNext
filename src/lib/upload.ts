@@ -54,6 +54,20 @@ export async function saveImage(file: FormDataEntryValue | null, dir: 'leagues' 
   return `uploads/${dir}/${name}`;
 }
 
+/** Сервер дээр үүсгэсэн зургийг (жишээ нь мэдээний cover PNG) хадгална. @returns "uploads/<dir>/<file>" */
+export async function saveImageBuffer(buf: Buffer, dir: 'news', prefix: string, ext: 'png' | 'jpg' = 'png'): Promise<string> {
+  if (!looksLikeImage(buf) || buf.length > MAX_BYTES) throw new UploadError('Зураг буруу эсвэл хэт том байна.');
+  const name = `${prefix}_${stamp()}_${crypto.randomBytes(4).toString('hex')}.${ext}`;
+  if (storageEnabled()) {
+    await putObject(`${dir}/${name}`, buf, MIME[ext]);
+    return `uploads/${dir}/${name}`;
+  }
+  const absDir = path.join(uploadRoot(), dir);
+  await fs.mkdir(absDir, { recursive: true });
+  await fs.writeFile(path.join(absDir, name), buf);
+  return `uploads/${dir}/${name}`;
+}
+
 /** Хуучин файлыг устгана (алдаа гарвал чимээгүй алгасна) */
 export async function deleteUpload(rel: string | null | undefined): Promise<void> {
   if (!rel) return;

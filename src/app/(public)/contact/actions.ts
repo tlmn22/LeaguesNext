@@ -13,7 +13,7 @@ export async function sendContact(_prev: ContactState, fd: FormData): Promise<Co
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) return { sent: false, error: 'И-мэйл буруу байна.', values };
 
   // PHP хувилбар шиг одоогоор мессеж хадгалахгүй/илгээхгүй.
-  // SMTP тохируулбал энд nodemailer гэх мэтээр info@leagues.mn руу илгээж болно.
+  // SMTP тохируулбал энд nodemailer гэх мэтээр info@lig.mn руу илгээж болно.
   console.info('[contact]', values.subject, values.email);
   return { sent: true, error: '', values: {} };
 }

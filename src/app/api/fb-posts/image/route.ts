@@ -1,9 +1,8 @@
-// FB постын санааны 1080×1350 постер. Зөвхөн admin/commissioner. `?download=1` бол файлаар татна.
+// FB постын санааны зураг. Зөвхөн admin/commissioner.
+//   ?format=poster (анхдагч) — FB 1080×1350 · ?format=cover — сайтын мэдээний 1600×900 · ?download=1 — файлаар татна
 import type { NextRequest } from 'next/server';
-import { getUser, isAdmin } from '@/lib/auth';
-import { query } from '@/lib/db';
-import { collect, type Row } from '@/lib/fb-content';
-import { buildIdeas } from '@/lib/fb-posts';
+import { getUser } from '@/lib/auth';
+import { loadIdea } from '@/lib/fb-idea';
 import { posterLeague, renderPoster } from '@/lib/poster';
 
 export const dynamic = 'force-dynamic';
@@ -11,20 +10,15 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   const user = await getUser();
   if (!user) return new Response('Unauthorized', { status: 401 });
-  const id = req.nextUrl.searchParams.get('id') ?? '';
-  const days = Math.min(30, Math.max(1, Number(req.nextUrl.searchParams.get('days')) || 7));
-  const sid = Number(/^(\d+)-/.exec(id)?.[1]);
-  if (!sid) return new Response('Bad id', { status: 400 });
+  const sp = req.nextUrl.searchParams;
+  const id = sp.get('id') ?? '';
+  const format = sp.get('format') === 'cover' ? 'cover' : 'poster';
 
-  // Хуудастай ижил параметрээр дахин бодно — постер нь хуудсан дээрх санаатай яг таарна
-  const { out } = await collect((sql, params = []) => query<Row>(sql, params as never), { days, ahead: 14, season: sid });
-  const season = (out.seasons as Row[])[0];
-  if (!season) return new Response('Not found', { status: 404 });
-  if (!isAdmin(user) && season.league_id !== user.league_id) return new Response('Forbidden', { status: 403 });
-  const idea = buildIdeas(out).ideas.find((i) => i.id === id);
-  if (!idea) return new Response('Not found', { status: 404 });
+  const r = await loadIdea(user, id, Number(sp.get('days')));
+  if ('error' in r) return new Response(r.error, { status: r.status });
 
-  const headers: Record<string, string> = { 'Cache-Control': 'private, no-store' };
-  if (req.nextUrl.searchParams.get('download')) headers['Content-Disposition'] = `attachment; filename="ligmn-${id}.png"`;
-  return renderPoster(idea.poster, posterLeague(idea.league, idea.season), headers);
+  // Хуучин (id-аар) URL — DB-ээс дахин боддог. Admin хуудас одоо /api/fb-posts/render ашиглана.
+  const headers: Record<string, string> = { 'Cache-Control': 'private, max-age=600' };
+  if (sp.get('download')) headers['Content-Disposition'] = `attachment; filename="ligmn-${id}${format === 'cover' ? '-news' : ''}.png"`;
+  return renderPoster(r.idea.poster, posterLeague(r.idea.league, r.idea.season), headers, format);
 }

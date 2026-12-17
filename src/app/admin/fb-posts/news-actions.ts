@@ -5,13 +5,17 @@ import { revalidatePath } from 'next/cache';
 import { isAdmin, requireRole } from '@/lib/auth';
 import { execute, scalar } from '@/lib/db';
 import { flashRedirect } from '@/lib/flash';
-import { intOrNull, str } from '@/lib/form';
+import { int, intOrNull, str } from '@/lib/form';
 import { canSeason } from '@/lib/scope';
 import type { PostKind } from '@/lib/fb-posts';
+import { loadIdea } from '@/lib/fb-idea';
+import { posterLeague, renderPoster } from '@/lib/poster';
+import { saveImageBuffer } from '@/lib/upload';
 
 // Постын төрөл → мэдээний ангилал (src/lib/news-categories.ts)
 const CATEGORY: Record<PostKind, string> = {
   star: 'recap', thriller: 'recap', upset: 'recap', recap: 'recap', doubles: 'recap',
+  standings: 'feature', facts: 'feature', records: 'feature', teambest: 'feature', tripledouble: 'feature',
   streak: 'feature', leaders: 'feature', poll: 'feature',
   preview: 'announcement', schedule: 'announcement',
 };
@@ -46,9 +50,25 @@ export async function createNewsFromIdea(fd: FormData) {
 
   // Эхний утга учиртай мөрийг товч тайлбар болгоно
   const excerpt = content.split('\n').map((l) => l.trim()).find((l) => l.length > 40)?.slice(0, 300) ?? null;
+
+  // Мэдээний cover: постерын 16:9 хувилбарыг сервер дээр зурж хадгална. Алдаа гарвал cover-гүй үүсгэнэ.
+  let cover: string | null = null;
+  const ideaId = str(fd, 'idea_id');
+  if (ideaId) {
+    try {
+      const r = await loadIdea(user, ideaId, int(fd, 'days', 7));
+      if (!('error' in r)) {
+        const img = await renderPoster(r.idea.poster, posterLeague(r.idea.league, r.idea.season), undefined, 'cover');
+        cover = await saveImageBuffer(Buffer.from(await img.arrayBuffer()), 'news', 'news');
+      }
+    } catch (err) {
+      console.error('[fb-posts cover]', err instanceof Error ? err.message : err);
+    }
+  }
+
   const { insertId } = await execute(
-    `INSERT INTO news (title, season_id, category, excerpt, content, status, created_by) VALUES (?,?,?,?,?,'draft',?)`,
-    [title, seasonId, CATEGORY[kind] ?? 'general', excerpt, content, user.id],
+    `INSERT INTO news (title, season_id, category, excerpt, content, status, cover_image, created_by) VALUES (?,?,?,?,?,'draft',?,?)`,
+    [title, seasonId, CATEGORY[kind] ?? 'general', excerpt, content, cover, user.id],
   );
   revalidatePath('/admin/news');
   redirect(`/admin/news/${insertId}`);

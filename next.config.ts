@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     '/**': ['./database/certs/supabase-ca.crt'],
     // FB постерийн фонт (src/app/api/fb-posts/image уншина)
     '/api/fb-posts/image': ['./assets/fonts/*.ttf'],
+    '/api/fb-posts/render': ['./assets/fonts/*.ttf'],
   },
   poweredByHeader: false,
 };

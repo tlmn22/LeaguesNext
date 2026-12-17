@@ -86,6 +86,8 @@ export default function PostCard({ caption, title, seasonId, kind, ideaId, days,
             <input type="hidden" name="title" value={title} />
             <input type="hidden" name="season_id" value={seasonId} />
             <input type="hidden" name="kind" value={kind} />
+            <input type="hidden" name="idea_id" value={ideaId} />
+            <input type="hidden" name="days" value={days} />
             <input type="hidden" name="caption" value={text} />
             <NewsButton />
           </form>

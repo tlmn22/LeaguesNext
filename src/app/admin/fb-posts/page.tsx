@@ -6,6 +6,8 @@ import { buildIdeas, KIND_META, type FbLinks, type MentionKind, type PostKind } 
 import { Crumbs, Empty, I, LBL, INP, BTN_SOLID, PageHead } from '@/components/admin/ui';
 import PostCard from './PostCard';
 import { hasAiKey } from '@/lib/ai';
+import { posterLeague } from '@/lib/poster';
+import { posterToken } from '@/lib/poster-token';
 import Mentions from './Mentions';
 
 export const metadata = { title: 'FB пост' };
@@ -21,6 +23,8 @@ export default async function FbPostsPage({ searchParams }: { searchParams: Prom
 
   // Комиссар зөвхөн өөрийн лиг; админ бүгдийг эсвэл сонгосон лигийг
   const leagueId = admin ? (Number(sp.league) || null) : (user.league_id ?? 0);
+  // ?season=ID — тодорхой (дууссан ч байж болно) улирлын санаа. /admin/season-insights-ээс ирнэ
+  const seasonId = Number(sp.season) || null;
   const leagues = admin
     ? await query<{ id: number; name: string }>(
         `SELECT DISTINCT l.id, l.name FROM leagues l JOIN seasons s ON s.league_id=l.id WHERE s.status='active' ORDER BY l.name`,
@@ -31,6 +35,7 @@ export default async function FbPostsPage({ searchParams }: { searchParams: Prom
     days,
     ahead: 14,
     leagueId,
+    ...(seasonId ? { season: seasonId } : {}),
   });
   // Mention хийх FB хаягууд — хүснэгт хараахан үүсээгүй бол (SQL ажиллуулаагүй) хоосон
   const links: FbLinks = { league: {}, team: {}, player: {} };
@@ -44,11 +49,13 @@ export default async function FbPostsPage({ searchParams }: { searchParams: Prom
   const { ideas, warnings } = buildIdeas(out, links);
   const shown = kind ? ideas.filter((i) => i.kind === kind) : ideas;
   const aiEnabled = hasAiKey();
-  const posterUrl = (id: string) =>`/api/fb-posts/image?id=${encodeURIComponent(id)}&days=${days}`;
+  // Постерын өгөгдөл URL-д (гарын үсэгтэй) — зураг зурах route DB уншихгүй, CDN кэшилнэ
+  const posterUrl = (p: (typeof ideas)[number], f: 'poster' | 'cover' = 'poster') =>
+    `/api/fb-posts/render?t=${posterToken({ p: p.poster, l: posterLeague(p.league, p.season), f })}`;
   const kinds = [...new Set(ideas.map((i) => i.kind))];
   const qs = (patch: Record<string, string | number | null>) => {
     const p = new URLSearchParams();
-    const all = { days, league: admin ? leagueId : null, kind, ...patch };
+    const all = { days, league: admin ? leagueId : null, season: seasonId, kind, ...patch };
     for (const [k, v] of Object.entries(all)) if (v != null && !(k === 'days' && v === 7)) p.set(k, String(v));
     const s = p.toString();
     return `/admin/fb-posts${s ? `?${s}` : ''}`;
@@ -84,11 +91,20 @@ export default async function FbPostsPage({ searchParams }: { searchParams: Prom
           </label>
         )}
         {kind && <input type="hidden" name="kind" value={kind} />}
+        {seasonId && <input type="hidden" name="season" value={seasonId} />}
         <button className={BTN_SOLID}>
           <I n="refresh" className="text-base" /> Шинэчлэх
         </button>
         <span className="text-xs text-muted ml-auto">Дата: {today} (УБ цаг)</span>
       </form>
+
+      {seasonId && (
+        <div className="mb-4 flex items-center gap-2 flex-wrap text-sm border border-primary/40 bg-primary/5 rounded-xl px-4 py-2.5">
+          <I n="filter_alt" className="text-base text-primary-ink" />
+          Зөвхөн <b>{(out.seasons as Row[])[0] ? `${(out.seasons as Row[])[0].league} · ${(out.seasons as Row[])[0].season}` : 'сонгосон улирал'}</b>-ын санаа
+          <Link href={qs({ season: null })} className="ml-auto text-xs text-primary-ink hover:underline">Бүх идэвхтэй лиг харах</Link>
+        </div>
+      )}
 
       {kinds.length > 1 && (
         <div className="flex gap-2 flex-wrap mb-5">
@@ -144,16 +160,21 @@ export default async function FbPostsPage({ searchParams }: { searchParams: Prom
               </div>
               <div className="flex gap-4 mb-3">
                 {/* Постер: бодит датагаар сервер дээр зурагдсан 1080×1350 PNG */}
-                <a href={posterUrl(p.id)} target="_blank" rel="noopener" className="shrink-0 w-28 sm:w-32 aspect-[4/5] rounded-lg overflow-hidden border border-line2 bg-raise block" title="Постерыг томоор харах">
+                <a href={posterUrl(p)} target="_blank" rel="noopener" className="shrink-0 w-28 sm:w-32 aspect-[4/5] rounded-lg overflow-hidden border border-line2 bg-raise block" title="Постерыг томоор харах">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={posterUrl(p.id)} alt={`${p.title} постер`} loading="lazy" className="w-full h-full object-cover" />
+                  <img src={`${posterUrl(p)}&size=thumb`} alt={`${p.title} постер`} loading="lazy" className="w-full h-full object-cover" />
                 </a>
                 <div className="min-w-0 flex flex-col">
                   <h3 className="font-semibold leading-snug mb-1">{p.title}</h3>
                   <p className="text-xs text-ink2 mb-2"><b>Яагаад:</b> {p.why}</p>
-                  <a href={`${posterUrl(p.id)}&download=1`} className="mt-auto self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-primary text-primary-ink hover:bg-primary/10">
-                    <I n="download" className="text-sm" /> Постер татах
-                  </a>
+                  <div className="mt-auto flex flex-wrap gap-2">
+                    <a href={`${posterUrl(p)}&download=1`} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-primary text-primary-ink hover:bg-primary/10" title="FB/IG пост 1080×1350">
+                      <I n="download" className="text-sm" /> FB постер
+                    </a>
+                    <a href={posterUrl(p, 'cover')} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-line2 text-ink2 hover:border-primary" title="Сайтын мэдээний cover 1600×900 — «Мэдээ болгох» дарвал автоматаар хавсарна">
+                      <I n="image" className="text-sm" /> Мэдээний зураг
+                    </a>
+                  </div>
                 </div>
               </div>
               <div className="mt-auto">

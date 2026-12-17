@@ -43,6 +43,7 @@ async function buildMenu(u: User): Promise<[string, Item[]][]> {
           { href: '/admin/teams', icon: 'groups', label: 'Багууд', count: te },
           { href: '/admin/players', icon: 'directions_run', label: 'Тоглогчид', count: pl },
           { href: '/admin/matches', icon: 'sports_basketball', label: 'Тоглолтууд', count: ma },
+          { href: '/admin/season-insights', icon: 'query_stats', label: 'Улирлын дата' },
         ],
       ],
       ['Контент', [
@@ -67,6 +68,7 @@ async function buildMenu(u: User): Promise<[string, Item[]][]> {
         { href: '/admin/teams', icon: 'groups', label: 'Багууд' },
         { href: '/admin/players', icon: 'directions_run', label: 'Тоглогчид' },
         { href: '/admin/matches', icon: 'sports_basketball', label: 'Тоглолтууд', count: ma },
+        { href: '/admin/season-insights', icon: 'query_stats', label: 'Улирлын дата' },
         { href: '/admin/news', icon: 'newspaper', label: 'Мэдээ' },
         { href: '/admin/fb-posts', icon: 'campaign', label: 'FB пост' },
       ],

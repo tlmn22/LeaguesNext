@@ -23,7 +23,7 @@ export default function ContactPage() {
               <span className="material-icons-round text-lg text-primary shrink-0 mt-0.5">language</span>
               <div className="min-w-0">
                 <div className="text-[10px] font-medium uppercase tracking-widest text-muted mb-0.5">Вэбсайт</div>
-                <a href="https://leagues.mn" className="font-medium text-sm hover:text-primary transition-colors break-all">leagues.mn</a>
+                <a href="https://www.lig.mn" className="font-medium text-sm hover:text-primary transition-colors break-all">lig.mn</a>
               </div>
             </div>
             <div className="flex items-start gap-3.5 py-3 border-t border-line">

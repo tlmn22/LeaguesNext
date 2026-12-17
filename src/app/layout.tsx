@@ -11,7 +11,7 @@ const jetbrains = JetBrains_Mono({ subsets: ['latin', 'cyrillic'], weight: ['400
 const GA_ID = 'G-41KP2QTQ01';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.SITE_URL ?? 'https://leagues.mn'),
+  metadataBase: new URL(process.env.SITE_URL ?? 'https://www.lig.mn'),
   title: { default: 'Lig.MN', template: '%s | Lig.MN' },
   description: 'Монголын сагсан бөмбөгийн лигүүдийн тоглолт, хүснэгт, тоглогчийн статистик нэг дороос.',
   manifest: '/manifest.json',

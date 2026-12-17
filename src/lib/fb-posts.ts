@@ -2,7 +2,7 @@
 // Монгол нөхцөлийн дагавар нэрээс хамаардаг тул нэрэнд дагавар залгахгүй ("Ундарга баг|ийн", "99:84 харьцаатай").
 import type { Row } from './fb-content';
 
-export type PostKind = 'star' | 'thriller' | 'upset' | 'recap' | 'streak' | 'preview' | 'schedule' | 'leaders' | 'poll' | 'doubles';
+export type PostKind = 'star' | 'thriller' | 'upset' | 'recap' | 'standings' | 'streak' | 'preview' | 'schedule' | 'leaders' | 'poll' | 'doubles' | 'facts' | 'records' | 'teambest' | 'tripledouble';
 
 export type PostIdea = {
   id: string;
@@ -23,12 +23,14 @@ export type PostIdea = {
 // ── Постерийн өгөгдөл: зураг нь зөвхөн эдгээрээс зурагдана (тоо бүр DB-ээс) ──
 export type PosterTeam = { name: string; logo: string | null };
 export type Poster = { headline: string; sub?: string } & (
-  | { t: 'player'; big: string; bigLabel: string; name: string; team: PosterTeam; chips: [string, string][]; foot: string }
+  | { t: 'player'; big: string; bigLabel: string; name: string; photo?: string | null; team: PosterTeam; chips: [string, string][]; foot: string }
   | { t: 'game'; home: PosterTeam; away: PosterTeam; hs: number; as: number; badge?: string; quarters: string[]; foot?: string }
   | { t: 'games'; rows: { home: PosterTeam; away: PosterTeam; mid: string; when?: string }[]; table?: [string, string][] }
   | { t: 'team'; team: PosterTeam; big: string; bigLabel: string; chips: [string, string][] }
   | { t: 'versus'; home: PosterTeam; away: PosterTeam; homeRec?: string; awayRec?: string; when: string; where?: string; prev?: string }
-  | { t: 'list'; rows: { rank: string; name: string; sub: string; value: string; unit?: string }[]; extra?: [string, string][] }
+  | { t: 'list'; rows: { rank: string; name: string; photo?: string | null; sub: string; value: string; unit?: string }[]; extra?: [string, string][] }
+  | { t: 'facts'; rows: { big: string; label: string }[] }
+  | { t: 'table'; rows: { rank: number; team: PosterTeam; gp: number; w: number; l: number; diff: number; streak: string | null }[] }
 );
 
 export type MentionKind = 'league' | 'team' | 'player';
@@ -41,12 +43,17 @@ export const KIND_META: Record<PostKind, [label: string, icon: string]> = {
   thriller: ['Ширүүн тоглолт', 'local_fire_department'],
   upset: ['Гэнэтийн ялалт', 'bolt'],
   recap: ['Тойм', 'scoreboard'],
+  standings: ['Хүснэгт', 'format_list_numbered'],
   doubles: ['Double-double', 'workspace_premium'],
   streak: ['Цуврал', 'trending_up'],
   preview: ['Урьдчилгаа', 'sports'],
   schedule: ['Хуваарь', 'event'],
   leaders: ['Тэргүүлэгчид', 'leaderboard'],
   poll: ['Санал асуулга', 'how_to_vote'],
+  facts: ['Сонирхолтой баримт', 'lightbulb'],
+  records: ['Дээд амжилт', 'military_tech'],
+  teambest: ['Багийн шилдэг', 'shield'],
+  tripledouble: ['Трипл-дабл', 'stars'],
 };
 
 export type SeasonWarning = { seasonId: number; league: string; season: string; text: string };
@@ -155,7 +162,7 @@ export function buildIdeas(data: Row, links: FbLinks = { league: {}, team: {}, p
         visual: `Тоглогчийн (${p.short}) зураг + том "${p.pts}" тоо + статистик карт. Багийн лого, эцсийн оноо ${r.score}.`,
         poster: {
           t: 'player', headline: p.triple_double ? 'TRIPLE-DOUBLE' : seasonHigh ? 'УЛИРЛЫН ДЭЭД АМЖИЛТ' : 'ШИЛДЭГ ТОГЛОГЧ',
-          sub: mnDate(r.date, false), big: String(p.pts), bigLabel: 'ОНОО', name: p.player, team: T(p.team),
+          sub: mnDate(r.date, false), big: String(p.pts), bigLabel: 'ОНОО', name: p.player, photo: p.photo, team: T(p.team),
           chips: [...(p.tpm >= 3 ? [[p.three, '3 ОНОО'] as [string, string]] : []), ...statChips(p)].slice(0, 4),
           foot: `${r.home} ${r.score} ${r.away}`,
         },
@@ -260,18 +267,53 @@ export function buildIdeas(data: Row, links: FbLinks = { league: {}, team: {}, p
         visual: 'Үр дүнгийн постер: багийн лого + оноо, доор нь хүснэгтийн эхний байрууд.',
         poster: {
           t: 'games', headline: 'ҮР ДҮН', sub: 'Сүүлийн тоглолтууд',
-          rows: recent.slice(0, 8).map((r) => ({ home: T(r.home), away: T(r.away), mid: r.score + (r.overtime ? ' OT' : '') })),
+          // Хамгийн сүүлийн тоглолт эхэнд (recent нь огноогоор өсөх дараалалтай)
+          rows: [...recent].reverse().slice(0, 8).map((r) => ({ home: T(r.home), away: T(r.away), mid: r.score + (r.overtime ? ' OT' : '') })),
           table: (s.standings as Row[]).filter((t) => t.gp > 0).slice(0, 4).map((t) => [`${t.rank}. ${t.team}`, `${t.w}-${t.l}`] as [string, string]),
         },
         caption: [
           `🏀 ${LG()} — сүүлийн тоглолтуудын үр дүн`,
           '',
-          ...recent.map((r) => `${TM(r.home)} ${r.score} ${TM(r.away)}${r.overtime ? ' (OT)' : ''}`),
+          ...[...recent].reverse().map((r) => `${TM(r.home)} ${r.score} ${TM(r.away)}${r.overtime ? ' (OT)' : ''}`),
           '',
           '📊 Хүснэгт:',
           rankLine(s, TM),
           '',
           `Бүтэн хүснэгт, статистик 👉 ${s.url}`,
+          '',
+          tags(s),
+        ].join('\n'),
+      });
+    }
+
+    // ── 4b. Хүснэгт: улирлын одоогийн байрлал ──
+    const table = (s.standings as Row[]).filter((t) => t.gp > 0);
+    if (table.length >= 3) {
+      const leader = table[0];
+      const standingsUrl = String(s.url).replace('?s=', '/standings?s=');
+      const sign = (n: number) => `${n > 0 ? '+' : ''}${n}`;
+      add({
+        key: 'standings',
+        kind: 'standings',
+        priority: recent.length ? 62 : 40,
+        title: `${s.league}: хүснэгт — ${leader.team} тэргүүлж байна`,
+        why: 'Хүснэгтийн байрлал — тоглолт болсон долоо хоног бүр шинэчлэгддэг, хуваалцахад тохиромжтой.',
+        visual: 'Байр, багийн лого, ялалт-ялагдал, онооны зөрүү, цуврал бүхий хүснэгт.',
+        poster: {
+          t: 'table', headline: 'ХҮСНЭГТ', sub: `${s.game_facts.games_played} тоглолтын дараа`,
+          rows: table.map((t) => ({ rank: t.rank, team: T(t.team), gp: t.gp, w: t.w, l: t.l, diff: t.diff, streak: t.streak })),
+        },
+        caption: [
+          `📊 ${LG()} — хүснэгт`,
+          '',
+          ...table.slice(0, 10).map((t) => `${t.rank}. ${TM(t.team)} — ${t.w}-${t.l} (зөрүү ${sign(t.diff)}${/^W([2-9]|\d{2})/.test(t.streak ?? '') ? `, ${t.streak.slice(1)} дараалсан ялалт` : ''})`),
+          ...(table.length > 10 ? [`…болон өөр ${table.length - 10} баг`] : []),
+          '',
+          leader.l === 0
+            ? `👑 ${leader.team} баг ялагдалгүй ${leader.w}-0 амжилттай тэргүүлж байна.`
+            : `👑 ${leader.team} баг ${leader.w}-${leader.l} амжилттай тэргүүлж байна.`,
+          'Таны баг хэддүгээрт явна? 👇',
+          `Бүтэн хүснэгт 👉 ${standingsUrl}`,
           '',
           tags(s),
         ].join('\n'),
@@ -295,7 +337,7 @@ export function buildIdeas(data: Row, links: FbLinks = { league: {}, team: {}, p
         poster: {
           t: 'list', headline: 'DOUBLE-DOUBLE', sub: 'Сүүлийн тоглолтууд',
           rows: dds.slice(0, 6).map((p: Row) => ({
-            rank: '', name: p.short, sub: `${p.team} · ${p.opp} багийн эсрэг`,
+            rank: '', name: p.short, photo: p.photo, sub: `${p.team} · ${p.opp} багийн эсрэг`,
             value: `${p.pts}/${Math.max(p.reb, p.ast)}`, unit: p.reb >= p.ast ? 'ОНОО/САМБАР' : 'ОНОО/ДАМЖ.',
           })),
         },
@@ -417,7 +459,7 @@ export function buildIdeas(data: Row, links: FbLinks = { league: {}, team: {}, p
         visual: 'Тэргүүлэгч 3 тоглогч + дундаж оноо (Top 3 карт).',
         poster: {
           t: 'list', headline: 'МЭРГЭН ШИДЭГЧИД', sub: 'Улирлын дундаж оноо',
-          rows: (L.points as Row[]).slice(0, 5).map((p, i) => ({ rank: String(i + 1), name: p.short, sub: `${p.team} · ${p.gp} тоглолт`, value: String(p.avg), unit: 'ОНОО' })),
+          rows: (L.points as Row[]).slice(0, 5).map((p, i) => ({ rank: String(i + 1), name: p.short, photo: p.photo, sub: `${p.team} · ${p.gp} тоглолт`, value: String(p.avg), unit: 'ОНОО' })),
           extra: [
             ...(L.rebounds[0] ? [[`${L.rebounds[0].avg}`, `САМБАР · ${L.rebounds[0].short}`] as [string, string]] : []),
             ...(L.assists[0] ? [[`${L.assists[0].avg}`, `ДАМЖУУЛАЛТ · ${L.assists[0].short}`] as [string, string]] : []),
@@ -440,6 +482,159 @@ export function buildIdeas(data: Row, links: FbLinks = { league: {}, team: {}, p
       });
     }
 
+    // ── 9b. Улирлын дата (src/lib/season-insights.ts): сонирхолтой баримт, дээд амжилт, багийн шилдэг ──
+    const ins: Row | null = s.insights ?? null;
+    const statsUrl = String(s.url).replace('?s=', '/stats?s=');
+    // Баримтын текстэд байгаа нэрийг mention болгоно (нэг удаа)
+    const withWho = (f: Row) => {
+      let txt: string = f.text;
+      for (const w of (f.who ?? []) as Row[]) {
+        const m = w.kind === 'team' ? TM(w.name) : PL({ player_id: w.id, short: w.name });
+        if (m !== w.name) txt = txt.replace(w.name, m);
+      }
+      return txt;
+    };
+    const fs = ((ins?.facts ?? []) as Row[]).filter((f) => f.big);
+    if (fs.length >= 3) {
+      const pick = fs.slice(0, 5);
+      add({
+        key: 'facts',
+        kind: 'facts',
+        priority: 48,
+        title: `${s.league}: улирлын сонирхолтой ${pick.length} баримт`,
+        why: 'Улирлын бүх тоглолтын датанаас гаргасан баримтууд. Шинэ тоглолт байхгүй үед ч нийтэлж болно.',
+        visual: 'Том тоо + богино тайлбартай жагсаалт.',
+        poster: { t: 'facts', headline: 'ТА МЭДЭХ ҮҮ?', sub: `${ins!.overview.played} тоглолтын дата`, rows: pick.map((f) => ({ big: String(f.big), label: String(f.label) })) },
+        caption: [
+          `🤓 Та мэдэх үү? ${LG()} — улирлын сонирхолтой ${pick.length} баримт`,
+          '',
+          ...pick.map((f, i) => `${['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣'][i]} ${withWho(f)}`),
+          '',
+          'Аль нь таныг хамгийн их гайхшруулав? 👇',
+          `Улирлын статистик 👉 ${statsUrl}`,
+          '',
+          tags(s, 'Статистик'),
+        ].join('\n'),
+      });
+    }
+
+    const recs = ((ins?.highs ?? []) as Row[])
+      .filter((h) => ['Оноо', 'Самбар', 'Дамжуулалт', '3 оноо', 'Таслалт', 'Хаалт'].includes(h.label) && h.rows[0]?.value > 0)
+      .map((h) => ({ label: h.label as string, r: h.rows[0] as Row }));
+    if (recs.length >= 3) {
+      const UNIT: Record<string, string> = { Оноо: 'ОНОО', Самбар: 'САМБАР', Дамжуулалт: 'ДАМЖ.', '3 оноо': '3 ОНОО', Таслалт: 'ТАСЛАЛТ', Хаалт: 'ХААЛТ' };
+      const EMO: Record<string, string> = { Оноо: '🔥', Самбар: '💪', Дамжуулалт: '🤝', '3 оноо': '🎯', Таслалт: '🖐', Хаалт: '🚫' };
+      add({
+        key: 'records',
+        kind: 'records',
+        priority: 46,
+        title: `${s.league}: улирлын нэг тоглолтын дээд амжилтууд`,
+        why: 'Улирлын хамгийн гайхалтай хувь хүний тоглолтууд нэг дор.',
+        visual: 'Ангилал бүрийн дээд амжилт, тоглогч, тоглолтын огноо.',
+        poster: {
+          t: 'list', headline: 'ДЭЭД АМЖИЛТ', sub: 'Нэг тоглолтод',
+          rows: recs.map(({ label, r }) => ({ rank: '', name: r.player.name, photo: r.player.photo, sub: `${r.player.team.name} · ${mnDate(r.game.date, false)}`, value: String(r.value), unit: UNIT[label] })),
+        },
+        caption: [
+          `🏆 ${LG()} — улирлын нэг тоглолтын дээд амжилтууд`,
+          '',
+          ...recs.map(({ label, r }) => `${EMO[label]} ${label}: ${r.value} — ${PL({ player_id: r.player.id, short: r.player.name })} (${TM(r.player.team.name)}), ${mnDate(r.game.date, false)}`),
+          '',
+          'Энэ амжилтуудыг хэн эвдэх бол? 👇',
+          `Улирлын статистик 👉 ${statsUrl}`,
+          '',
+          tags(s, 'ДээдАмжилт'),
+        ].join('\n'),
+      });
+    }
+
+    const ts = ((ins?.teamStats ?? []) as Row[]).filter((t) => t.gp > 0);
+    if (ts.length >= 3) {
+      const top = (key: string, low = false) =>
+        [...ts].filter((t) => t[key] != null).sort((a, b) => (low ? a[key] - b[key] : b[key] - a[key]))[0];
+      const cats = [
+        { k: 'ppg', name: 'ДОВТОЛГОО', cap: 'Довтолгоо', unit: 'ОНОО', d: 'нэг тоглолтод авдаг оноо' },
+        { k: 'oppg', low: true, name: 'ХАМГААЛАЛТ', cap: 'Хамгаалалт', unit: 'АЛДДАГ', d: 'нэг тоглолтод алддаг оноо' },
+        { k: 'reb', name: 'САМБАР', cap: 'Самбар', unit: 'САМБАР', d: 'нэг тоглолтын самбар' },
+        { k: 'ast', name: 'ДАМЖУУЛАЛТ', cap: 'Дамжуулалт', unit: 'ДАМЖ.', d: 'нэг тоглолтын оновчтой дамжуулалт' },
+        { k: 'fg', name: 'ШИДЭЛТ', cap: 'Шидэлтийн хувь', unit: 'FG%', d: 'талбайн шидэлтийн хувь' },
+        { k: 'tpmPg', name: '3 ОНОО', cap: '3 оноо', unit: '3PM', d: 'нэг тоглолтод оносон 3 оноо' },
+      ].map((c) => ({ ...c, t: top(c.k, c.low) })).filter((c) => c.t);
+      if (cats.length >= 3)
+        add({
+          key: 'teambest',
+          kind: 'teambest',
+          priority: 44,
+          title: `${s.league}: аль баг юугаараа шилдэг вэ?`,
+          why: 'Баг бүрийн хүч чадлыг харьцуулсан контент. Фенүүд багаа өмгөөлж сэтгэгдэл бичдэг.',
+          visual: 'Ангилал бүрийн шилдэг баг, дундаж үзүүлэлт.',
+          poster: {
+            t: 'list', headline: 'БАГИЙН ШИЛДЭГ', sub: 'Улирлын дундаж',
+            rows: cats.map((c) => ({ rank: '', name: c.t!.team.name, sub: `${c.name} · ${c.d}`, value: String(c.t![c.k]), unit: c.unit })),
+          },
+          caption: [
+            `📈 ${LG()} — аль баг юугаараа шилдэг вэ?`,
+            '',
+            ...cats.map((c) => `• ${c.cap}: ${TM(c.t!.team.name)} — ${c.t![c.k]}${c.k === 'fg' ? '%' : ''} (${c.d})`),
+            '',
+            'Таны баг аль ангилалд тэргүүлэх ёстой вэ? 👇',
+            `Улирлын статистик 👉 ${statsUrl}`,
+            '',
+            tags(s, 'Статистик'),
+          ].join('\n'),
+        });
+    }
+
+    // Улирлын бүх трипл-дабл (10+ дор хаяж 3 ангилалд)
+    const tds = (ins?.tripleDoubles ?? []) as Row[];
+    if (tds.length) {
+      const CAT: [string, string, string][] = [['pts', 'оноо', 'ОНОО'], ['reb', 'самбар', 'САМБАР'], ['ast', 'дамжуулалт', 'ДАМЖ'], ['stl', 'таслалт', 'ТАСЛ'], ['blk', 'хаалт', 'ХААЛТ']];
+      const tens = (t: Row) => CAT.filter(([k]) => t[k] >= 10);
+      const full = (t: Row) => CAT.filter(([k], i) => i < 3 || t[k] > 0).map(([k, l]) => `${t[k]} ${l}`).join(', ');
+      const vs = (t: Row) => {
+        const g = t.game, home = g.home.stid === t.player.team.stid;
+        const [mine, opp] = home ? [g.hs, g.as] : [g.as, g.hs];
+        return { opp: (home ? g.away : g.home).name as string, score: `${mine}:${opp}`, won: mine > opp };
+      };
+      const one = tds.length === 1 ? tds[0] : null;
+      const last = tds[tds.length - 1];
+      add({
+        key: 'tripledouble',
+        kind: 'tripledouble',
+        priority: 52,
+        title: one ? `${s.league}: ${one.player.name} трипл-дабл хийсэн` : `${s.league}: улирлын ${tds.length} трипл-дабл`,
+        why: 'Сагсан бөмбөгт ховор тохиолддог амжилт. Тоглогчийг нь mention хийвэл хуваалцагдах магадлал өндөр.',
+        visual: one ? 'Тоглогчийн том оноо + самбар, дамжуулалтын чипүүд.' : 'Трипл-дабл бүр: тоглогч, баг, огноо, 10+ үзүүлэлтүүд.',
+        poster: one
+          ? {
+              t: 'player', headline: 'TRIPLE-DOUBLE', sub: mnDate(one.game.date, false),
+              big: String(one.pts), bigLabel: 'ОНОО', name: one.player.name, photo: one.player.photo, team: { name: one.player.team.name, logo: one.player.team.logo },
+              chips: CAT.slice(1).filter(([k]) => one[k] > 0).slice(0, 4).map(([k, , u]) => [String(one[k]), u] as [string, string]),
+              foot: `${vs(one).opp} багийн эсрэг · ${vs(one).score} ${vs(one).won ? 'ялалт' : 'ялагдал'}`,
+            }
+          : {
+              t: 'list', headline: 'TRIPLE-DOUBLE', sub: `Улирлын ${tds.length} трипл-дабл`,
+              rows: tds.slice(0, 6).map((t) => ({ rank: '', name: t.player.name, photo: t.player.photo, sub: `${t.player.team.name} · ${mnDate(t.game.date, false)}`, value: tens(t).map(([k]) => t[k]).join('/'), unit: tens(t).map(([, , u]) => u).join(' · ') })),
+            },
+        caption: [
+          one
+            ? `🔥 TRIPLE-DOUBLE! ${PL({ player_id: one.player.id, short: one.player.name })} (${TM(one.player.team.name)}) ${LG()}-д трипл-дабл хийлээ`
+            : `🔥 ${LG()} — улирлын ${tds.length} трипл-дабл`,
+          '',
+          ...tds.map((t, i) => {
+            const v = vs(t);
+            const who = one ? '' : `${tds.length > 1 ? `${i + 1}. ` : ''}${PL({ player_id: t.player.id, short: t.player.name })} (${TM(t.player.team.name)}) — `;
+            return `${who}${full(t)} · ${mnDate(t.game.date, false)}, ${v.opp} багийн эсрэг ${v.score} ${v.won ? 'ялалт' : 'ялагдал'}`;
+          }),
+          '',
+          tds.length > 1 ? `Хамгийн сүүлийнх нь ${last.player.name} 👏 Дараагийнх нь хэн байх бол? 👇` : 'Ийм тоглолтыг хэр олон удаа харсан бэ? 👇',
+          `Улирлын статистик 👉 ${statsUrl}`,
+          '',
+          tags(s, 'TripleDouble'),
+        ].join('\n'),
+      });
+    }
+
     // ── 10. MVP санал асуулга ──
     if (L.points.length >= 4 && s.game_facts.games_played >= 6) {
       const c = (L.points as Row[]).slice(0, 4);
@@ -453,7 +648,7 @@ export function buildIdeas(data: Row, links: FbLinks = { league: {}, team: {}, p
         visual: '4 нэр дэвшигч, тус бүрт реакшн.',
         poster: {
           t: 'list', headline: 'MVP ХЭН БЭ?', sub: 'Реакшнээр саналаа өгөөрэй',
-          rows: c.map((p, i) => ({ rank: ['LIKE', 'LOVE', 'WOW', 'CARE'][i], name: p.short, sub: p.team, value: String(p.avg), unit: 'ОНОО' })),
+          rows: c.map((p, i) => ({ rank: ['LIKE', 'LOVE', 'WOW', 'CARE'][i], name: p.short, photo: p.photo, sub: p.team, value: String(p.avg), unit: 'ОНОО' })),
         },
         caption: [
           `🗳️ ${LG()} — одоогоор улирлын MVP хэн бэ?`,

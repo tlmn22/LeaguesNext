@@ -18,7 +18,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ path: string[]
   if (storageEnabled()) {
     return new Response(null, {
       status: 308,
-      headers: { Location: publicUrl(segs.join('/')), 'Cache-Control': 'public, max-age=86400' },
+      // s-maxage: Vercel CDN шилжүүлгийг кэшилнэ — файл бүрт функц нэг л удаа ажиллана.
+      // Файлын нэр давтагдашгүй (timestamp + random) тул жилээр кэшлэхэд аюулгүй.
+      headers: { Location: publicUrl(segs.join('/')), 'Cache-Control': 'public, max-age=86400, s-maxage=31536000, immutable' },
     });
   }
 
