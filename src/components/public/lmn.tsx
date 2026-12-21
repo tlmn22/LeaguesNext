@@ -188,60 +188,44 @@ export function Panel({ title, live, empty, foot, children }: { title: string; l
   );
 }
 
-export type LeaguePanelData = {
-  id: number; name: string; abbr: string; logo: string | null; color: string;
-  seasons: { id: number; href: string; name: string; status: string; teams: number }[];
+/** Нүүр хуудасны "Явагдаж буй лигүүд": идэвхтэй улирал бүр шууд линк */
+export type ActiveSeasonData = {
+  id: number; href: string; league: string; season: string; abbr: string; logo: string | null; color: string; teams: number;
 };
 
-const SEASON_STATUS: Record<string, [string, string]> = {
-  active: ['Явагдаж байна', 'var(--lmn-active-text)'],
-  registration: ['Бүртгэл', 'var(--lmn-scheduled)'],
-  finished: ['Дууссан', 'var(--lmn-text-secondary)'],
-};
-
-export function LeagueRow({ l }: { l: LeaguePanelData }) {
-  return (
-    <details className="lmn-league-group" style={{ '--lc': l.color } as CSSProperties}>
-      <summary className="lmn-prow lmn-league-toggle">
-        <span className="lmn-ltile">{l.logo ? <img src={l.logo} alt="" /> : <span>{l.abbr}</span>}</span>
-        <span style={{ minWidth: 0 }}>
-          <span className="lmn-lname lmn-t" title={l.name}>{l.name}</span>
-          <span className="lmn-lseason">{l.seasons.length} улирал</span>
-        </span>
-        <Icon n="expand_more" className="lmn-league-arrow" />
-      </summary>
-      <div className="lmn-league-seasons">
-        {l.seasons.length ? l.seasons.map((season) => {
-          const [label, color] = SEASON_STATUS[season.status] ?? SEASON_STATUS.finished;
-          return (
-            <Link key={season.id} href={season.href} className="lmn-season-link">
-              <span style={{ minWidth: 0 }}>
-                <span className="lmn-season-name">{season.name}</span>
-                <span className="lmn-pnum"><b style={{ color }}>{label}</b> · {season.teams} баг</span>
-              </span>
-              <Icon n="chevron_right" className="lmn-chev" />
-            </Link>
-          );
-        }) : <p className="lmn-season-empty">Улирал бүртгэгдээгүй байна.</p>}
-      </div>
-    </details>
-  );
-}
-
-export function LeaguesPanel({ leagues }: { leagues: LeaguePanelData[] }) {
+export function ActiveLeaguesPanel({ seasons }: { seasons: ActiveSeasonData[] }) {
   return (
     <Panel
-      title="Лигүүд"
-      live={leagues.some((l) => l.seasons.some((s) => s.status === 'active'))}
-      foot={['Бүх лиг ›', '/leagues']}
-      empty={!leagues.length && <EmptyState icon="emoji_events" title="Лиг алга" text="Шинэ лиг нэмэгдэхэд энд харагдана." compact />}
+      title="Явагдаж буй лигүүд"
+      live={seasons.length > 0}
+      foot={['Бүх лиг, өмнөх улирлууд ›', '/leagues']}
+      empty={!seasons.length && <EmptyState icon="emoji_events" title="Одоогоор явагдаж буй лиг алга" compact />}
     >
-      {leagues.map((l) => <LeagueRow key={l.id} l={l} />)}
+      {seasons.map((s) => (
+        <Link key={s.id} href={s.href} className="lmn-prow lmn-active-season" style={{ '--lc': s.color } as CSSProperties}>
+          <span className={s.logo ? "lmn-ltile has-logo" : "lmn-ltile"}>{s.logo ? <img src={s.logo} alt="" /> : <span>{s.abbr}</span>}</span>
+          <span style={{ minWidth: 0 }}>
+            <span className="lmn-lname lmn-t" title={s.league}>{s.league}</span>
+            <span className="lmn-lseason">{s.season} · {s.teams} баг</span>
+          </span>
+          <Icon n="chevron_right" className="lmn-chev" />
+        </Link>
+      ))}
     </Panel>
   );
 }
 
-export type UpcomingData = { href: string; day: string; time: string; home: string; away: string; homeName: string; awayName: string; league: string };
+export type UpcomingData = {
+  href: string; day: string; time: string; home: string; away: string; homeName: string; awayName: string; league: string;
+  homeLogo?: string | null; awayLogo?: string | null;
+};
+
+/** Удахгүй болох тоглолтын мөрөнд багийн лого (байхгүй бол товчлолын эхний үсэг) */
+function UpCrest({ logo, abbr }: { logo?: string | null; abbr: string }) {
+  return logo
+    ? <img className="lmn-upcrest" src={logo} alt="" loading="lazy" />
+    : <span className="lmn-upcrest is-empty" aria-hidden="true">{abbr[0]}</span>;
+}
 
 export function UpcomingPanel({ games }: { games: UpcomingData[] }) {
   return (
@@ -255,8 +239,10 @@ export function UpcomingPanel({ games }: { games: UpcomingData[] }) {
           <span className="lmn-dt"><b>{g.day}</b><span>{g.time}</span></span>
           <span style={{ minWidth: 0 }}>
             <p className="lmn-vs lmn-t">
+              <UpCrest logo={g.homeLogo} abbr={g.home} />
               <abbr title={g.homeName} style={{ textDecoration: 'none' }}>{g.home}</abbr>
               <span>vs</span>
+              <UpCrest logo={g.awayLogo} abbr={g.away} />
               <abbr title={g.awayName} style={{ textDecoration: 'none' }}>{g.away}</abbr>
             </p>
             <span className="lmn-lseason" style={{ display: 'block' }}>{g.league}</span>

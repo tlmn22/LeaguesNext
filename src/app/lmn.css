@@ -238,25 +238,16 @@ html.dark {
   .lmn-prow:hover { background: var(--lmn-card-hover); }
   .lmn-prow:hover .lmn-t { color: var(--lmn-accent-text); }
   .lmn-prow:hover .lmn-chev { translate: 2px 0; }
-  .lmn-league-toggle { cursor: pointer; list-style: none; }
-  .lmn-league-toggle::-webkit-details-marker { display: none; }
-  .lmn-league-toggle .lmn-lname, .lmn-league-toggle .lmn-lseason { display: block; }
-  .lmn-league-toggle .lmn-lseason { margin-top: 3px; }
-  .lmn-league-arrow { color: var(--lmn-text-secondary); transition: transform .15s; }
-  .lmn-league-group[open] > .lmn-league-toggle .lmn-league-arrow { transform: rotate(180deg); }
-  .lmn-league-seasons { margin: 0 var(--lmn-space-3) var(--lmn-space-3) 36px; padding-left: var(--lmn-space-3); border-left: 2px solid var(--lmn-border); }
-  .lmn-season-link { display: flex; align-items: center; justify-content: space-between; gap: var(--lmn-space-2); padding: var(--lmn-space-3); border-radius: var(--lmn-radius-sm); }
-  .lmn-season-link:hover { background: var(--lmn-card-hover); }
-  .lmn-season-name { display: block; overflow-wrap: anywhere; font: 700 13px/18px var(--lmn-sans); margin-bottom: 3px; }
-  .lmn-season-link:hover .lmn-season-name { color: var(--lmn-accent-text); }
-  .lmn-league-toggle:focus-visible, .lmn-season-link:focus-visible { outline: 2px solid var(--lmn-accent); outline-offset: 2px; }
-  .lmn-season-empty { margin: 0; padding: var(--lmn-space-3); font: 500 12px/18px var(--lmn-sans); color: var(--lmn-text-secondary); }
-  @media (prefers-reduced-motion: reduce) { .lmn-league-arrow { transition: none; } }
-  .lmn-ltile { position: relative; width: 48px; height: 48px; border-radius: var(--lmn-radius-sm); display: grid; place-items: center; overflow: hidden; font: 600 15px/1 var(--lmn-display); letter-spacing: .02em; }
+  .lmn-active-season .lmn-lname, .lmn-active-season .lmn-lseason { display: block; }
+  .lmn-active-season .lmn-lseason { margin-top: 3px; }
+  .lmn-ltile { position: relative; width: 48px; height: 48px; border-radius: var(--lmn-radius-pill); border: 1px solid var(--lmn-border-strong); display: grid; place-items: center; overflow: hidden; font: 600 15px/1 var(--lmn-display); letter-spacing: .02em; }
   .lmn-ltile::before { content: ""; position: absolute; inset: 0; background: var(--lc); opacity: .14; }
   .lmn-ltile > * { position: relative; }
   .lmn-ltile span { color: var(--lmn-text); }
-  .lmn-ltile img { width: 34px; height: 34px; object-fit: contain; }
+  .lmn-ltile img { width: 34px; height: 34px; object-fit: contain; border-radius: var(--lmn-radius-pill); }
+  .lmn-ltile.has-logo { border: 0; }
+  .lmn-ltile.has-logo::before { display: none; }
+  .lmn-ltile.has-logo img { width: 100%; height: 100%; object-fit: cover; }
   .lmn-lname { margin: 0; font: 700 15px/20px var(--lmn-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lmn-lseason { font: 500 12px/16px var(--lmn-sans); color: var(--lmn-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lmn-progress { height: 4px; border-radius: var(--lmn-radius-pill); background: var(--lmn-sunken); margin: 8px 0 6px; overflow: hidden; }
@@ -268,6 +259,9 @@ html.dark {
   .lmn-dt span { font: 700 11px/14px var(--lmn-sans); font-variant-numeric: tabular-nums; }
   .lmn-vs { margin: 0; font: 600 16px/20px var(--lmn-display); letter-spacing: .04em; }
   .lmn-vs span { color: var(--lmn-text-secondary); font: 500 12px/1 var(--lmn-sans); letter-spacing: 0; margin: 0 6px; text-transform: lowercase; }
+  .lmn-vs { display: flex; align-items: center; min-width: 0; }
+  .lmn-vs .lmn-upcrest { width: 22px; height: 22px; flex: none; object-fit: contain; margin-right: 6px; }
+  .lmn-vs .lmn-upcrest.is-empty { display: grid; place-items: center; border-radius: 50%; background: #595d6c; color: #fff; font: 600 10px/1 var(--lmn-display); margin: 0 6px 0 0; text-transform: none; }
 
   /* ---------- empty states ---------- */
   .lmn-empty { display: grid; justify-items: center; text-align: center; gap: var(--lmn-space-2); padding: var(--lmn-space-12) var(--lmn-space-6); }

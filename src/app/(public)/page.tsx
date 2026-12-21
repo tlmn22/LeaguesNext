@@ -4,8 +4,8 @@ import { latestNews, toCard } from '@/lib/news';
 import { upcomingGames } from '@/lib/upcoming';
 import { leagueHref } from '@/components/public/LeagueCard';
 import {
-  EmptyState, LeaguesPanel, NewsCard, NewsFeatured, NewsList, ResultsStrip, SectionHeader, UpcomingPanel,
-  type LeaguePanelData, type Result, type ResultDay,
+  ActiveLeaguesPanel, EmptyState, NewsCard, NewsFeatured, NewsList, ResultsStrip, SectionHeader, UpcomingPanel,
+  type ActiveSeasonData, type Result, type ResultDay,
 } from '@/components/public/lmn';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +17,7 @@ type Recent = {
 
 type LeagueSeason = {
   id: number; name: string; slug: string | null; logo: string | null; primary_color: string | null;
-  sid: number | null; sname: string | null; sstatus: string | null; team_cnt: number;
+  sid: number; sname: string; team_cnt: number;
 };
 
 const MATCH_TEAMS = `
@@ -42,15 +42,16 @@ export default async function HomePage() {
           OR (m.status = 'scheduled' AND m.match_datetime >= app_now()::date))
       ORDER BY m.match_datetime ASC, m.id ASC`),
     latestNews(9),
-    // Бүх лигийн улирлууд — явагдаж буй нь эхэнд
+    // Зөвхөн явагдаж буй улирлууд — шууд улирлын хуудас руу линк
     query<LeagueSeason>(`
-      SELECT l.id, l.name, l.slug, l.logo, l.primary_color, s.id AS sid, s.name AS sname, s.status AS sstatus,
+      SELECT l.id, l.name, l.slug, l.logo, l.primary_color, s.id AS sid, s.name AS sname,
              COUNT(st.id) AS team_cnt
-      FROM leagues l
-      LEFT JOIN seasons s ON s.league_id = l.id
+      FROM seasons s
+      JOIN leagues l ON l.id = s.league_id
       LEFT JOIN season_teams st ON st.season_id = s.id
+      WHERE s.status = 'active'
       GROUP BY l.id, s.id
-      ORDER BY CASE s.status WHEN 'active' THEN 1 WHEN 'registration' THEN 2 ELSE 3 END, l.tier ASC, l.name ASC, s.id DESC`),
+      ORDER BY l.tier ASC, l.name ASC, s.id ASC`),
     upcomingGames(5),
   ]);
 
@@ -78,31 +79,16 @@ export default async function HomePage() {
   }
   const anchor = days.find((d) => d.day >= today);
   if (anchor) anchor.anchor = true;
-  const byLeague = new Map<number, LeaguePanelData>();
-  for (const l of seasons) {
-    let league = byLeague.get(l.id);
-    if (!league) {
-      league = {
-        id: l.id,
-        name: l.name,
-        abbr: initials(l.name),
-        logo: l.logo ? fileUrl(l.logo) : null,
-        color: accentOf(l.primary_color),
-        seasons: [],
-      };
-      byLeague.set(l.id, league);
-    }
-    if (l.sid !== null) {
-      league.seasons.push({
-        id: l.sid,
-        href: leagueHref(l.slug, l.id, l.sid),
-        name: l.sname ?? '',
-        status: l.sstatus ?? 'finished',
-        teams: Number(l.team_cnt),
-      });
-    }
-  }
-  const leagues = [...byLeague.values()];
+  const active: ActiveSeasonData[] = seasons.map((l) => ({
+    id: l.sid,
+    href: leagueHref(l.slug, l.id, l.sid),
+    league: l.name,
+    season: l.sname,
+    abbr: initials(l.name),
+    logo: l.logo ? fileUrl(l.logo) : null,
+    color: accentOf(l.primary_color),
+    teams: Number(l.team_cnt),
+  }));
   const [feature, ...rest] = news.map(toCard);
 
   return (
@@ -128,7 +114,7 @@ export default async function HomePage() {
           )}
         </section>
         <aside className="lmn-aside">
-          <LeaguesPanel leagues={leagues} />
+          <ActiveLeaguesPanel seasons={active} />
           <UpcomingPanel games={games} />
         </aside>
       </div>
