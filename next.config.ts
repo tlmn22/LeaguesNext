@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
     // FB постерийн фонт (src/app/api/fb-posts/image уншина)
     '/api/fb-posts/image': ['./assets/fonts/*.ttf'],
     '/api/fb-posts/render': ['./assets/fonts/*.ttf'],
+    // Тоглолтын OG зураг (src/lib/og.ts уншина)
+    '/match/**': ['./assets/fonts/oswald-700.ttf', './assets/fonts/manrope-800.ttf'],
   },
   poweredByHeader: false,
   // Нийтийн хуудсуудыг Vercel CDN 60 секунд кэшилнэ (хэрэглэгчээс хамааралгүй — cookie уншдаггүй).

@@ -43,9 +43,14 @@ const getMatch = cache(async (id: number) =>
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const m = await getMatch(parseInt((await params).id, 10) || 0);
   if (!m) return { title: 'Тоглолт' };
+  const title = `${m.ht} vs ${m.at}`;
+  const description = `${m.lg_name} · ${m.sname} · ${fmtDate(m.match_datetime, 'Y.m.d')}${m.status === 'finished' ? ` · ${m.home_score}:${m.away_score}` : ''}`;
   return {
-    title: `${m.ht} vs ${m.at}`,
-    description: `${m.lg_name} · ${m.sname} · ${fmtDate(m.match_datetime, 'Y.m.d')}${m.status === 'finished' ? ` · ${m.home_score}:${m.away_score}` : ''}`,
+    title,
+    description,
+    alternates: { canonical: `/match/${m.id}` },
+    // og:image нь opengraph-image.tsx-ээс автоматаар нэмэгдэнэ
+    openGraph: { title, description, url: `/match/${m.id}`, siteName: 'Lig.MN', type: 'website' },
   };
 }
 
